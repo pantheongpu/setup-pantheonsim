@@ -75,7 +75,27 @@ the action) in a step after this one.
 | `count` | `1` | How many GPUs |
 | `cuda-toolkit` | `apt` on 24.04, `12.6` on 22.04 | `apt` installs Ubuntu's toolkit; `12.6` or `13.0` installs that `nvcc` from NVIDIA; `none` uses one the job already installed |
 | `rocm` | `7.1` for AMD | The ROCm version whose `hipcc` to install; `none` uses one the job already installed |
+| `prebuilt` | `true` | Use the prebuilt simulator, checked against `checksums/prebuilt.sha256`; `false` always builds from source |
 | `library-path` | `true` | Puts the simulator's libraries on `LD_LIBRARY_PATH`, so programs run directly as well as under `vgpu run` |
+
+## What the prebuilt simulator is checked against
+
+By default the first run downloads a prebuilt simulator from the
+[PantheonSim release](https://github.com/pantheongpu/pantheonsim/releases)
+instead of building it. The expected sha256 of every such tarball is listed in
+[`checksums/prebuilt.sha256`](checksums/prebuilt.sha256), inside this
+repository's own commit. The action downloads the tarball for the runner and
+toolkit, hashes it, and fails if the hash differs from that list. It does not
+trust a checksum file from the release page, so a replaced release asset is
+caught. Pinning this action by full commit SHA therefore pins the simulator
+binary too, not only the scripts. Where the list has no build for a runner and
+toolkit (or the file is missing from the release), the simulator is built from
+source at the commit this action pins, as with `prebuilt: 'false'`.
+
+`scripts/update-manifest.sh` regenerates the list after the simulator pin in
+`action.yml` changes: it downloads the release's tarballs and hashes them
+itself. The `a wrong checksum fails` job in the test workflow corrupts the list
+and checks that the action refuses to run.
 
 ## Things to know
 

@@ -37,6 +37,13 @@ inputs:
       own cuBLAS, cuSPARSE, cuFFT and so on: with `true` the linker resolves
       their dependencies to the simulator's libraries and the link fails.
     default: 'true'
+  prebuilt:
+    description: >
+      `true` uses the simulator's prebuilt release binary when this action's
+      checksums/prebuilt.sha256 lists one for the runner and toolkit, after
+      checking it against that list; a mismatch fails the step. Where none is
+      listed, the simulator is built from source. `false` always builds from source.
+    default: 'true'
 
 outputs:
   build-dir:
@@ -45,15 +52,34 @@ outputs:
   shim-dir:
     description: The simulator's CUDA and HIP libraries.
     value: ${{ steps.sim.outputs.shim-dir }}
+  prebuilt:
+    description: "`true` when the simulator came from a prebuilt tarball that matched checksums/prebuilt.sha256."
+    value: ${{ steps.sim.outputs.prebuilt }}
 
 runs:
   using: composite
   steps:
+    # The prebuilt simulator is fetched and checked here, against a list of
+    # sha256 sums that is part of this commit, so pinning this action by SHA
+    # pins the binary too. The simulator's action then reads the verified file
+    # from a local directory instead of the release page.
+    - id: verify
+      if: inputs.prebuilt != 'false'
+      shell: bash
+      env:
+        GPU: ${{ inputs.gpu }}
+        TOOLKIT: ${{ inputs.cuda-toolkit }}
+        STAGE: ${{ runner.temp }}/pantheonsim-verified
+      run: '"${GITHUB_ACTION_PATH}/scripts/verify-prebuilt.sh"'
+
     - id: sim
-      uses: pantheongpu/pantheonsim@fba948da8f546e83d5f0f43a8682cf17c37ee630
+      env:
+        PANTHEONSIM_PREBUILT_URL: ${{ steps.verify.outputs.url }}
+      uses: pantheongpu/pantheonsim@d91a876715890676e77a723797bf97b2426c80ad
       with:
         gpu: ${{ inputs.gpu }}
         count: ${{ inputs.count }}
         cuda-toolkit: ${{ inputs.cuda-toolkit }}
         rocm: ${{ inputs.rocm }}
         library-path: ${{ inputs.library-path }}
+        prebuilt: ${{ steps.verify.outputs.prebuilt || 'false' }}

@@ -23,9 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./
+        id: sim
         with:
           gpu: ${{ matrix.gpu }}
           count: 2
+      - name: The simulator came from a prebuilt tarball that matched the manifest
+        run: '[[ "${{ steps.sim.outputs.prebuilt }}" == true ]]'
       - name: Compile and run on the simulated GPUs, directly
         run: |
           if [[ "${{ matrix.gpu }}" == amd/* ]]; then
@@ -59,3 +62,23 @@ jobs:
             nvcc -arch=compute_75 t.cu -o t
           fi
           ./t
+
+  # The failure path: a manifest whose sums do not match the release assets
+  # must stop the job before any of the downloaded files is used.
+  tampered-manifest:
+    name: a wrong checksum fails
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Corrupt every sum in the manifest
+        run: sed -i -E '/^[0-9a-f]/{s/^f/e/;t;s/^./f/}' checksums/prebuilt.sha256
+      - uses: ./
+        id: sim
+        continue-on-error: true
+        with:
+          gpu: nvidia/t4
+      - name: The action refused the tarball
+        run: |
+          [[ "${{ steps.sim.outcome }}" == failure ]] || { echo "::error::expected the action to fail on a wrong checksum, got ${{ steps.sim.outcome }}"; exit 1; }
+          [[ ! -e "$RUNNER_TEMP/pantheonsim-verified" ]] || { echo "::error::the rejected tarball was left staged"; exit 1; }
