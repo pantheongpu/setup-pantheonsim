@@ -80,22 +80,41 @@ the action) in a step after this one.
 
 ## What the prebuilt simulator is checked against
 
-By default the first run downloads a prebuilt simulator from the
+When the simulator this action pins has a prebuilt release, the first run
+downloads it from the
 [PantheonSim release](https://github.com/pantheongpu/pantheonsim/releases)
 instead of building it. The expected sha256 of every such tarball is listed in
 [`checksums/prebuilt.sha256`](checksums/prebuilt.sha256), inside this
 repository's own commit. The action downloads the tarball for the runner and
 toolkit, hashes it, and fails if the hash differs from that list. It does not
 trust a checksum file from the release page, so a replaced release asset is
-caught. Pinning this action by full commit SHA therefore pins the simulator
-binary too, not only the scripts. Where the list has no build for a runner and
-toolkit (or the file is missing from the release), the simulator is built from
-source at the commit this action pins, as with `prebuilt: 'false'`.
+caught. Where the list has no build for a runner and toolkit (or the file is
+missing from the release), the simulator is built from source at the commit this
+action pins, as with `prebuilt: 'false'`.
+
+**Current state: no prebuilt binary is used.** The simulator this release pins
+(`fba948da`) is 32 commits after the v0.2.1 release, and no release carries
+prebuilt tarballs for it, so `checksums/prebuilt.sha256` has no entries and
+every job builds the simulator from source. The manifest is filled in by
+`scripts/update-manifest.sh` once the pin is a released simulator that has
+tarballs for the supported runners and toolkits (`ubuntu22.04` and `ubuntu24.04`;
+CUDA `none`, `12.0`, `12.6`, `13.0`).
+
+**What this protects against, and what it does not.** The checksums are taken
+from the same GitHub release as the tarballs, at the time the pin is updated,
+and are then fixed in this repository's commit. Pinning this action by full
+commit SHA therefore protects against a release asset being replaced afterwards.
+It does not protect against a compromised pin (a malicious commit of this
+action), or against a release that was malicious when its checksums were taken.
+It is not a signature: the PantheonSim releases carry no signatures or build
+attestations that this action could verify.
 
 `scripts/update-manifest.sh` regenerates the list after the simulator pin in
 `action.yml` changes: it downloads the release's tarballs and hashes them
-itself. The `a wrong checksum fails` job in the test workflow corrupts the list
-and checks that the action refuses to run.
+itself. The `a wrong checksum fails` job in the test workflow runs the check
+against the real v0.2.1 tarballs (`tests/v0.2.1.sha256`): a matching list is
+accepted, a list with a wrong sum is refused and a list with no builds falls
+back to a source build.
 
 ## Things to know
 

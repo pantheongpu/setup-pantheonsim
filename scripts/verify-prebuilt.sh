@@ -21,6 +21,7 @@ none() { echo "::notice::No verified prebuilt simulator: $1. Building it from so
 
 repo=pantheongpu/pantheonsim
 tag=$(sed -n 's/^# release: //p' "$manifest")
+[[ "$tag" == none ]] && none "the pinned simulator has no prebuilt release"
 [[ "$tag" =~ ^v[0-9.]+$ ]] || { echo "::error::$manifest has no release line"; exit 1; }
 
 # The toolkit the simulator action will use, worked out as it does.

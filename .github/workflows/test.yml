@@ -27,8 +27,12 @@ jobs:
         with:
           gpu: ${{ matrix.gpu }}
           count: 2
-      - name: The simulator came from a prebuilt tarball that matched the manifest
-        run: '[[ "${{ steps.sim.outputs.prebuilt }}" == true ]]'
+      - name: The prebuilt output agrees with the manifest
+        run: |
+          # With no entries for the pinned simulator the action builds from source;
+          # with entries it must have used a tarball that matched one.
+          if grep -qE '^[0-9a-f]{64}  ' checksums/prebuilt.sha256; then want=true; else want=false; fi
+          [[ "${{ steps.sim.outputs.prebuilt }}" == "$want" ]] || { echo "::error::prebuilt=${{ steps.sim.outputs.prebuilt }}, expected $want"; exit 1; }
       - name: Compile and run on the simulated GPUs, directly
         run: |
           if [[ "${{ matrix.gpu }}" == amd/* ]]; then
@@ -63,22 +67,34 @@ jobs:
           fi
           ./t
 
-  # The failure path: a manifest whose sums do not match the release assets
-  # must stop the job before any of the downloaded files is used.
-  tampered-manifest:
+  # The verification itself, against the real v0.2.1 release tarballs (tests/v0.2.1.sha256,
+  # a copy of an earlier manifest), whatever simulator the action currently pins: the
+  # matching manifest is accepted, a manifest with a wrong sum is refused and nothing stays staged.
+  verify-prebuilt:
     name: a wrong checksum fails
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      RUNNER_OS: Linux
+      GPU: amd/mi300x
+      TOOLKIT: none
+      NVCC_VERSION: none
     steps:
       - uses: actions/checkout@v4
-      - name: Corrupt every sum in the manifest
-        run: sed -i -E '/^[0-9a-f]/{s/^f/e/;t;s/^./f/}' checksums/prebuilt.sha256
-      - uses: ./
-        id: sim
-        continue-on-error: true
-        with:
-          gpu: nvidia/t4
-      - name: The action refused the tarball
+      - name: A matching manifest is accepted
         run: |
-          [[ "${{ steps.sim.outcome }}" == failure ]] || { echo "::error::expected the action to fail on a wrong checksum, got ${{ steps.sim.outcome }}"; exit 1; }
-          [[ ! -e "$RUNNER_TEMP/pantheonsim-verified" ]] || { echo "::error::the rejected tarball was left staged"; exit 1; }
+          MANIFEST=tests/v0.2.1.sha256 STAGE="$RUNNER_TEMP/ok" GITHUB_OUTPUT="$RUNNER_TEMP/ok.out" scripts/verify-prebuilt.sh
+          grep -qx 'prebuilt=true' "$RUNNER_TEMP/ok.out"
+      - name: A manifest with a wrong sum is refused
+        run: |
+          sed -E '/^[0-9a-f]/{s/^f/e/;t;s/^./f/}' tests/v0.2.1.sha256 > "$RUNNER_TEMP/bad.sha256"
+          if MANIFEST="$RUNNER_TEMP/bad.sha256" STAGE="$RUNNER_TEMP/bad" GITHUB_OUTPUT="$RUNNER_TEMP/bad.out" scripts/verify-prebuilt.sh; then
+            echo "::error::a wrong checksum was accepted"; exit 1
+          fi
+          [[ ! -e "$RUNNER_TEMP/bad" ]] || { echo "::error::the rejected tarball was left staged"; exit 1; }
+          ! grep -q 'prebuilt=true' "$RUNNER_TEMP/bad.out" 2>/dev/null
+      - name: A manifest with no builds for this runner falls back to a source build
+        run: |
+          grep -v '^[0-9a-f]' tests/v0.2.1.sha256 > "$RUNNER_TEMP/empty.sha256"
+          MANIFEST="$RUNNER_TEMP/empty.sha256" STAGE="$RUNNER_TEMP/none" GITHUB_OUTPUT="$RUNNER_TEMP/none.out" scripts/verify-prebuilt.sh
+          grep -qx 'prebuilt=false' "$RUNNER_TEMP/none.out"

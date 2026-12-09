@@ -75,7 +75,7 @@ runs:
     - id: sim
       env:
         PANTHEONSIM_PREBUILT_URL: ${{ steps.verify.outputs.url }}
-      uses: pantheongpu/pantheonsim@d91a876715890676e77a723797bf97b2426c80ad
+      uses: pantheongpu/pantheonsim@fba948da8f546e83d5f0f43a8682cf17c37ee630
       with:
         gpu: ${{ inputs.gpu }}
         count: ${{ inputs.count }}
