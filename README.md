@@ -107,6 +107,15 @@ version that was tested with it, so nothing changes under your workflow
 until you move to a new release. Pin an exact release, such as `@v0.1.0`,
 to control when that happens.
 
+## Verifying the download
+
+From simulator v0.2.2 the prebuilt binaries carry a GitHub build provenance
+attestation (Sigstore): it says which workflow and commit built the file. It is
+not a maintainer's signature and not a code review. Set
+`verify-attestation: true` to require it; a binary that fails the check is
+refused and the simulator is built from source instead. The default, `auto`,
+checks it when it can. Releases before v0.2.2 have no attestation.
+
 ## Setup time
 
 The action step, measured on GitHub's hosted runners in this repository's

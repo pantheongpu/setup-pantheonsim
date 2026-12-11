@@ -26,6 +26,7 @@ jobs:
         with:
           gpu: ${{ matrix.gpu }}
           count: 2
+          verify-attestation: true
       - name: Compile and run on the simulated GPUs, directly
         run: |
           if [[ "${{ matrix.gpu }}" == amd/* ]]; then
