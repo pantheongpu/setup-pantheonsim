@@ -56,7 +56,7 @@ runs:
   using: composite
   steps:
     - id: sim
-      uses: pantheongpu/pantheonsim@efbcca2590ed62c4b4741ff1395ab673102265bd
+      uses: pantheongpu/pantheonsim@4a6a9e506e3beceee2a76166680a41e812589184 # v0.2.3
       with:
         gpu: ${{ inputs.gpu }}
         count: ${{ inputs.count }}
