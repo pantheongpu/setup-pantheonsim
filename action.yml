@@ -29,6 +29,13 @@ inputs:
       `none` to use a ROCm the job already installed. Left empty: `7.1` for an
       AMD GPU, `none` for an NVIDIA one.
     default: ''
+  cupy:
+    description: >
+      A CuPy version such as `14.3.0` to build from source and install, since
+      CuPy's pip wheels do not run on the simulator. Needs an NVIDIA GPU, a
+      `cuda-toolkit` version and a `python3` that pip may install into. Run the
+      programs under `vgpu run --preload`.
+    default: ''
   library-path:
     description: >
       `true` puts the simulator's libraries on LD_LIBRARY_PATH so programs run
@@ -56,11 +63,12 @@ runs:
   using: composite
   steps:
     - id: sim
-      uses: pantheongpu/pantheonsim@4a6a9e506e3beceee2a76166680a41e812589184 # v0.2.3
+      uses: pantheongpu/pantheonsim@8ffce4cb976a70709afcafc839f0351274ed13f7 # v0.2.4
       with:
         gpu: ${{ inputs.gpu }}
         count: ${{ inputs.count }}
         cuda-toolkit: ${{ inputs.cuda-toolkit }}
         rocm: ${{ inputs.rocm }}
+        cupy: ${{ inputs.cupy }}
         library-path: ${{ inputs.library-path }}
         verify-attestation: ${{ inputs.verify-attestation }}
